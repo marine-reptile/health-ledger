@@ -1,0 +1,30 @@
+# Local Python and build output
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.local/
+build/
+dist/
+.coverage
+
+# Local configuration, credentials, and records
+.env
+.env.*
+config.yaml
+/chat-data/
+/data/
+/logs/
+/reports/
+*.key
+*.pem
+*.pfx
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.jsonl
