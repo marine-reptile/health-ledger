@@ -49,7 +49,7 @@ class LedgerTool(QWidget):
         if self._ledger_web is not None and self._ledger_web.running:
             self._ledger_web.stop()
             self._ledger_web = None
-            self._set_browser_button("在浏览器中打开")
+            self._set_browser_button("网页版")
             self.notify("浏览器账本已关闭", 4000)
             return
         self.open_ledger_web()
@@ -100,6 +100,6 @@ class LedgerTool(QWidget):
                 self.notify(f"浏览器账本已启动：{url}", 10000)
             else:
                 self.notify("浏览器账本已在本机浏览器打开", 5000)
-            self._set_browser_button("关闭浏览器账本")
+            self._set_browser_button("关闭网页版")
         except Exception as exc:
             self.notify(f"无法启动浏览器账本：{exc}", 10000)

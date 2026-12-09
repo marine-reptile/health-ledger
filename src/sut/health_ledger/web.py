@@ -122,16 +122,105 @@ _HTML = r'''<!doctype html>
 <style>
 :root{color-scheme:light;--ink:#20252b;--muted:#66717d;--line:#dfe3e8;--paper:#fff;--wash:#f5f6f7;--accent:#426b59;--danger:#a33b37}*{box-sizing:border-box}body{margin:0;background:var(--wash);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Microsoft YaHei UI","Noto Sans SC",sans-serif}header{background:#fff;border-bottom:1px solid var(--line);padding:12px max(14px,calc((100vw - 900px)/2));display:flex;gap:14px;align-items:center}h1{font-size:19px;margin:0;font-weight:650}h2{font-size:16px;margin:0 0 12px}main{max-width:900px;margin:auto;padding:14px}nav{display:flex;gap:6px;overflow:auto;border-bottom:1px solid var(--line);margin-bottom:14px}nav button{white-space:nowrap;border:0;border-bottom:2px solid transparent;background:none;padding:9px 12px;color:var(--muted);font:inherit}nav button.active{color:var(--ink);border-color:var(--accent);font-weight:600}section{display:none}section.active{display:block}.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}.metric,.entry,form{background:#fff;border:1px solid var(--line);padding:12px;margin:8px 0}.metric b{display:block;font-size:18px}.metric span,.meta{color:var(--muted);font-size:13px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}label{display:block;color:var(--muted);font-size:13px;margin-bottom:4px}input,select,textarea{width:100%;border:1px solid #cbd1d8;border-radius:3px;padding:8px;background:#fff;color:var(--ink);font:inherit}textarea{min-height:68px;resize:vertical}.wide{grid-column:1/-1}.checkrow{display:flex;align-items:center;gap:8px}.checkrow input{width:auto}button.action{border:1px solid #b9c2cb;border-radius:3px;background:#fff;color:var(--ink);padding:7px 11px;font:inherit}button.primary{background:var(--accent);border-color:var(--accent);color:#fff}.entry-top{display:flex;justify-content:space-between;gap:12px}.entry-title{font-weight:600}.entry p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.entry-actions{display:flex;gap:6px;margin-top:8px}.status{min-height:22px;color:var(--muted);margin:6px 0}.error{color:var(--danger)}@media(max-width:560px){header{padding:10px 12px}.summary{grid-template-columns:1fr 1fr}.fields{grid-template-columns:1fr}.wide{grid-column:auto}main{padding:10px}.filters{align-items:stretch}}
 .history-scroll{overflow:auto}.history-table{width:100%;border-collapse:collapse;background:var(--paper)}.history-table th,.history-table td{padding:8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.preview{background:var(--wash);padding:8px}button.action{min-height:44px}
+[hidden]{display:none!important}
+.status:empty,.preview:empty{display:none}
+details{margin:12px 0;color:var(--muted)}
+summary{cursor:pointer;width:fit-content}
+details .fields{margin-top:10px}
+.form-actions{display:flex;gap:8px;margin-top:10px}
 </style></head><body>
 <header><h1>健康账本</h1><span id="connection" class="meta">本机</span></header><main>
-<nav id="tabs"><button class="active" data-tab="overview">总览</button><button data-tab="food">饮食</button><button data-tab="exercise">运动</button><button data-tab="health">健康</button><button data-tab="stats">历史统计</button><button data-tab="settings">设置</button></nav><div id="status" class="status" role="status"></div>
-<section id="overview" class="active"><p id="ledger-day" class="meta"></p><div id="summary" class="summary"></div><div class="filters"><div><label for="from">开始日期</label><input id="from" type="date"></div><div><label for="to">结束日期</label><input id="to" type="date"></div><button id="filter" class="action">查询</button></div><div id="entries"></div></section>
-<section id="food"><form data-kind="food"><input type="hidden" name="id"><h2>记录饮食</h2><div class="fields">
-<div><label>日期</label><input name="date" type="date" required></div><div><label>时间（可选）</label><input name="time" type="time"></div><div><label>同餐事件 ID（可选）</label><input name="meal_event_id" maxlength="80"></div><div><label>餐次</label><select name="meal_type"><option value="extra">加餐</option><option value="breakfast">早餐</option><option value="lunch">午餐</option><option value="dinner">晚餐</option></select></div><div><label>食物</label><input name="food_name" maxlength="120" placeholder="未命名食物"></div><div><label>分类（可选）</label><input name="category" maxlength="80" placeholder="未分类"></div><div><label>金额（分）</label><input name="amount_cents" type="number" min="0" step="1" value="0" required></div><div><label>数量（可选）</label><input name="quantity" type="number" min="0.000001" step="any"></div><div><label>估算热量 kcal（可选）</label><input name="estimated_calories" type="number" min="0" step="any"></div><div><label>估算糖 g（可选）</label><input name="estimated_sugar_g" type="number" min="0" step="any"></div><div><label>事件类型（可选）</label><input name="event_type" maxlength="60"></div><div class="wide checkrow"><input name="points_exempt" type="checkbox" value="true"><label>本条不计积分</label></div><div class="wide"><label>豁免原因（可选）</label><input name="exemption_reason" maxlength="200"></div><div class="wide"><label>备注</label><textarea name="notes" maxlength="1000"></textarea></div></div><p class="preview meta" role="status">修改表单后预览当日结果。</p><p><button type="button" class="action clear-entry">清空</button> <button type="submit" class="action primary">保存饮食记录</button></p></form></section>
-<section id="exercise"><form data-kind="exercise"><input type="hidden" name="id"><h2>记录运动</h2><div class="fields">
-<div><label>日期</label><input name="date" type="date" required></div><div><label>场次 ID（可选）</label><input name="session_id" maxlength="80"></div><div><label>开始时间（可选）</label><input name="start_time" type="time"></div><div><label>结束时间（可选）</label><input name="end_time" type="time"></div><div><label>时长（分钟）</label><input name="duration_minutes" type="number" min="0" step="any"></div><div><label>强度（可选）</label><select name="intensity"><option value="">未填写</option><option value="1">1 轻松</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5 中等</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10 高强度</option></select></div><div><label>自由泳（米）</label><input name="freestyle_swimming" type="number" min="0" step="any"></div><div><label>蛙泳（米）</label><input name="breaststroke_swimming" type="number" min="0" step="any"></div><div><label>跑步（米）</label><input name="running" type="number" min="0" step="any"></div><div><label>骑行（公里）</label><input name="cycling" type="number" min="0" step="any"></div><div class="wide"><label>备注</label><textarea name="notes" maxlength="1000"></textarea></div></div><p class="preview meta" role="status">修改表单后预览当日结果。</p><p><button type="button" class="action clear-entry">清空</button> <button type="submit" class="action primary">保存运动记录</button></p></form></section>
-<section id="health"><form data-kind="health"><input type="hidden" name="id"><h2>记录健康</h2><div class="fields">
-<div><label>日期</label><input name="date" type="date" required></div><div><label>体重（kg，可选）</label><input name="weight_kg" type="number" min="1" max="500" step="any"></div><div><label>睡眠（小时，可选）</label><input name="sleep_hours" type="number" min="0" max="24" step="any"></div><div><label>疲劳程度（0–10，可选）</label><input name="fatigue_level" type="number" min="0" max="10" step="1"></div><div class="checkrow"><input name="calf_cramp" type="checkbox" value="true"><label>小腿抽筋</label></div><div class="checkrow"><input name="ankle_pain" type="checkbox" value="true"><label>踝关节疼痛</label></div><div class="checkrow"><input name="ankle_swelling" type="checkbox" value="true"><label>踝关节肿胀</label></div><div class="wide"><label>其他症状（可选）</label><input name="other_symptom" maxlength="200"></div><div class="wide"><label>备注</label><textarea name="notes" maxlength="1000"></textarea></div></div><p class="preview meta" role="status">修改表单后预览当日结果。</p><p><button type="button" class="action clear-entry">清空</button> <button type="submit" class="action primary">保存健康记录</button></p></form></section>
+<nav id="tabs">
+  <button class="active" data-tab="food">饮食</button><button data-tab="exercise">运动</button>
+  <button data-tab="health">健康</button><button data-tab="overview">记录</button>
+  <button data-tab="stats">历史</button><button data-tab="settings">设置</button>
+</nav><div id="status" class="status" role="status"></div>
+<section id="overview">
+  <p id="ledger-day" class="meta"></p><div id="summary" class="summary"></div>
+  <details><summary>积分</summary><p id="points-summary" class="meta"></p></details>
+  <details><summary>按日期查记录</summary><div class="filters fields">
+    <label>开始日期<input id="from" type="date"></label><label>结束日期<input id="to" type="date"></label>
+    <button id="filter" class="action">查询</button>
+  </div></details>
+  <div id="entries"></div>
+</section>
+<section id="food" class="active">
+  <form data-kind="food">
+    <input type="hidden" name="id">
+    <div class="fields">
+      <label>日期<input name="date" type="date" required></label>
+      <label>餐次<select name="meal_type"><option value="extra">加餐</option><option value="breakfast">早餐</option><option value="lunch">午餐</option><option value="dinner">晚餐</option></select></label>
+      <label>金额（元）<input name="amount_yuan" type="number" inputmode="decimal" min="0" step="0.01"></label>
+    </div>
+    <details><summary>更多选项</summary><div class="fields">
+      <label>食物名称<input name="food_name" maxlength="120" placeholder="留空时使用餐次名称"></label>
+      <label>类别<select name="category">
+        <option value="">按餐次归类</option><option value="main_food">正餐</option><option value="sweet_drink">含糖饮料</option>
+        <option value="sugar_free_drink">无糖饮料</option><option value="snack">零食</option><option value="dessert">甜点</option>
+        <option value="late_night_food">夜宵</option><option value="other_extra">其他额外饮食</option><option value="essential_nutrition">必要营养</option>
+      </select></label>
+      <label>合并到同一餐<input name="meal_event_id" maxlength="80"></label>
+      <label>时间<input name="time" type="time"></label>
+      <label>数量<input name="quantity" type="number" min="0.000001" step="any"></label>
+      <label>估算热量（kcal）<input name="estimated_calories" type="number" min="0" step="any"></label>
+      <label>估算糖（g）<input name="estimated_sugar_g" type="number" min="0" step="any"></label>
+      <label>事件类型<input name="event_type" maxlength="60"></label>
+      <label class="wide checkrow"><input name="points_exempt" type="checkbox" value="true">本条不计积分</label>
+      <label class="wide" hidden>豁免原因<input name="exemption_reason" maxlength="200"></label>
+      <label class="wide">备注<textarea name="notes" maxlength="1000"></textarea></label>
+    </div></details>
+    <p class="preview meta" role="status"></p>
+    <div class="form-actions"><button type="submit" class="action primary">保存饮食</button><button type="button" class="action clear-entry" hidden>清空</button></div>
+  </form>
+</section>
+<section id="exercise">
+  <form data-kind="exercise">
+    <input type="hidden" name="id"><input type="hidden" name="session_id">
+    <div class="fields">
+      <label>日期<input name="date" type="date" required></label>
+      <label>运动项目<select class="sport">
+        <option value="running">跑步</option><option value="cycling">骑行</option>
+        <option value="freestyle_swimming">自由泳</option><option value="breaststroke_swimming">蛙泳</option>
+      </select></label>
+      <label>跑步距离（米）<input name="running" type="number" inputmode="decimal" min="0" step="any"></label>
+      <label hidden>骑行距离（公里）<input name="cycling" type="number" inputmode="decimal" min="0" step="any"></label>
+      <label hidden>自由泳距离（米）<input name="freestyle_swimming" type="number" inputmode="decimal" min="0" step="any"></label>
+      <label hidden>蛙泳距离（米）<input name="breaststroke_swimming" type="number" inputmode="decimal" min="0" step="any"></label>
+    </div>
+    <details><summary>更多选项</summary><div class="fields">
+      <label>开始时间<input name="start_time" type="time"></label>
+      <label>结束时间<input name="end_time" type="time"></label>
+      <label>时长（分钟）<input name="duration_minutes" type="number" min="0" step="any"></label>
+      <label>强度<select name="intensity">
+        <option value="">未填写</option><option value="1">1 轻松</option><option value="2">2</option><option value="3">3</option>
+        <option value="4">4</option><option value="5">5 中等</option><option value="6">6</option><option value="7">7</option>
+        <option value="8">8</option><option value="9">9</option><option value="10">10 高强度</option>
+      </select></label>
+      <label class="wide">备注<textarea name="notes" maxlength="1000"></textarea></label>
+    </div></details>
+    <p class="preview meta" role="status"></p>
+    <div class="form-actions"><button type="submit" class="action primary">保存运动</button><button type="button" class="action clear-entry" hidden>清空</button></div>
+  </form>
+</section>
+<section id="health">
+  <form data-kind="health">
+    <input type="hidden" name="id">
+    <div class="fields">
+      <label>日期<input name="date" type="date" required></label>
+      <label>体重（kg）<input name="weight_kg" type="number" inputmode="decimal" min="1" max="500" step="any"></label>
+      <label>睡眠（小时）<input name="sleep_hours" type="number" inputmode="decimal" min="0" max="24" step="any"></label>
+    </div>
+    <details><summary>更多选项</summary><div class="fields">
+      <label>疲劳程度（0–10）<input name="fatigue_level" type="number" min="0" max="10" step="1"></label>
+      <label class="checkrow"><input name="calf_cramp" type="checkbox" value="true">小腿抽筋</label>
+      <label class="checkrow"><input name="ankle_pain" type="checkbox" value="true">踝关节疼痛</label>
+      <label class="checkrow"><input name="ankle_swelling" type="checkbox" value="true">踝关节肿胀</label>
+      <label class="wide">其他症状<input name="other_symptom" maxlength="200"></label>
+      <label class="wide">备注<textarea name="notes" maxlength="1000"></textarea></label>
+    </div></details>
+    <div class="form-actions"><button type="submit" class="action primary">保存健康</button><button type="button" class="action clear-entry" hidden>清空</button></div>
+  </form>
+</section>
 <section id="stats">
   <form id="history-form"><h2>历史统计</h2><div class="fields">
     <label>日期<input id="history-date" type="date" required></label>
@@ -162,7 +251,7 @@ _HTML = r'''<!doctype html>
   const distances = {freestyle_swimming:["自由泳","m"], breaststroke_swimming:["蛙泳","m"], running:["跑步","m"], cycling:["骑行","km"]};
   const money = cents => cents == null ? "—" : (Number(cents) / 100).toFixed(2) + " 元";
   const unit = (value, label) => value == null ? "—" : `${value} ${label}`;
-  let today, tab = "overview", ruleRequest = 0, historyRequest = 0;
+  let today, tab = "food", ruleRequest = 0, historyRequest = 0;
 
   function notice(message, error = false) {
     $("#status").textContent = message;
@@ -198,8 +287,8 @@ _HTML = r'''<!doctype html>
   }
   function renderSummary(day) {
     $("#ledger-day").textContent = `${day.date} · ${day.settled ? "已结算" : "待结算"}`;
-    const values = [["P 积分", day.P], ["H 积分", day.H], ["饮食金额", money(day.food_spend_cents)],
-      ["运动", exerciseText(day)], ["估算热量", unit(day.estimated_calories, "kcal")],
+    $("#points-summary").textContent = `普通积分 ${day.P ?? "—"} P · 高级积分 ${day.H ?? "—"} H`;
+    const values = [["饮食支出", money(day.food_spend_cents)], ["运动", exerciseText(day)],
       ["睡眠", unit(day.sleep_hours, "小时")], ["体重", unit(day.weight_kg, "kg")]];
     $("#summary").replaceChildren(...values.map(([label, value]) => {
       const metric = el("div", "", "metric");
@@ -208,23 +297,24 @@ _HTML = r'''<!doctype html>
     }));
   }
   function detail(entry) {
-    const items = entry.kind === "food" ? [meals[entry.meal_type], entry.category, money(entry.amount_cents),
-      entry.quantity != null && unit(entry.quantity, "份"), entry.estimated_calories != null && unit(entry.estimated_calories, "kcal"),
-      entry.estimated_sugar_g != null && unit(entry.estimated_sugar_g, "g 糖")]
-      : entry.kind === "exercise" ? [exerciseText({...entry, exercise_minutes:entry.duration_minutes}), entry.intensity && `强度 ${entry.intensity}`]
+    const items = entry.kind === "food" ? [meals[entry.meal_type] !== entry.food_name && meals[entry.meal_type], money(entry.amount_cents)]
+      : entry.kind === "exercise" ? [exerciseText({...entry, exercise_minutes:entry.duration_minutes})]
       : [entry.weight_kg != null && unit(entry.weight_kg, "kg"), entry.sleep_hours != null && unit(entry.sleep_hours, "小时睡眠"),
          entry.fatigue_level != null && `疲劳 ${entry.fatigue_level}/10`, entry.calf_cramp && "小腿抽筋", entry.ankle_pain && "踝痛",
          entry.ankle_swelling && "踝肿", entry.other_symptom];
     return items.filter(Boolean).join(" · ");
   }
   function renderEntries(entries) {
+    if (!entries.length) {
+      $("#entries").replaceChildren(el("p", "所选日期暂无记录", "meta"));
+      return;
+    }
     $("#entries").replaceChildren(...entries.slice().reverse().map(entry => {
       const card = el("article", "", "entry");
       const top = el("div", "", "entry-top");
       top.append(el("span", entry.food_name || labels[entry.kind], "entry-title"),
                  el("span", [entry.date, entry.time || entry.start_time].filter(Boolean).join(" "), "meta"));
       card.append(top, el("div", detail(entry), "meta"));
-      if (entry.notes) card.append(el("p", entry.notes));
       const actions = el("div", "", "entry-actions");
       const edit = el("button", "编辑", "action");
       edit.onclick = () => editEntry(entry);
@@ -233,6 +323,8 @@ _HTML = r'''<!doctype html>
         if (!confirm("删除这条记录？")) return;
         try {
           await api("/api/entries?id=" + encodeURIComponent(entry.id), {method:"DELETE"});
+          const form = forms.find(item => item.dataset.kind === entry.kind);
+          if (form.elements.namedItem("id").value === entry.id) resetForm(form, entry.date);
           await refresh();
         } catch (error) { notice(error.message, true); }
       };
@@ -251,20 +343,27 @@ _HTML = r'''<!doctype html>
       today = data.today;
       for (const form of forms) {
         const field = form.elements.namedItem("date");
+        field.max = today;
         if (!field.value || (field.value === previous && !form.dataset.changed && !form.elements.namedItem("id").value)) field.value = today;
+      }
+      const health = $("#health form");
+      if (!health.dataset.changed && health.elements.namedItem("date").value === today) {
+        const entry = data.entries.find(item => item.kind === "health" && item.date === today);
+        if (entry && !health.elements.namedItem("id").value) fillEntry(health, entry);
       }
       $("#history-date").max = today;
       $("#rules-date").min = today;
       if (!previous) {
-        $("#from").value = data.start;
         $("#history-date").value = today;
         $("#rules-date").value = today;
       }
+      if (!previous || $("#from").value === previous) $("#from").value = today;
       if (!previous || $("#to").value === previous) $("#to").value = today;
       renderSummary(data.summary);
       $("#connection").textContent = data.profile.timezone || "本机账本";
       const start = $("#from").value || data.start, end = $("#to").value || today;
-      const entries = start === data.start && end === today ? data.entries :
+      const entries = start >= data.start && end <= today && start <= end ?
+        data.entries.filter(entry => entry.date >= start && entry.date <= end) :
         (await api("/api/entries?" + new URLSearchParams({start, end}))).entries;
       if (request === stateRequest) renderEntries(entries);
     } catch (error) { if (request === stateRequest) notice(error.message, true); }
@@ -274,12 +373,37 @@ _HTML = r'''<!doctype html>
     const record = {kind:form.dataset.kind};
     if (record.kind === "exercise") record.distances = {};
     for (const [key, value] of new FormData(form)) {
-      if (value === "") continue;
+      if (value.trim() === "") continue;
       const {type} = form.elements.namedItem(key);
       if (Object.hasOwn(distances, key)) record.distances[key] = value;
-      else record[key] = type === "checkbox" ? true : ["amount_cents", "fatigue_level"].includes(key) ? Number(value) : value;
+      else if (key === "amount_yuan") record.amount_cents = Math.round(Number(value) * 100);
+      else record[key] = type === "checkbox" ? true : key === "fatigue_level" ? Number(value) : value;
     }
     return record;
+  }
+  function draftError(record) {
+    if (record.kind === "food") {
+      if (record.points_exempt && !record.exemption_reason) return "免积分记录请填写豁免原因。";
+      if (!record.id && record.amount_cents == null && !record.food_name) return "请先填写金额或食物名称。";
+    } else if (record.kind === "exercise") {
+      if (!Object.values(record.distances).some(value => Number(value) > 0)) return "请填写运动距离。";
+    } else if (!record.id && !["weight_kg", "sleep_hours", "fatigue_level", "calf_cramp",
+                               "ankle_pain", "ankle_swelling", "other_symptom", "notes"].some(key => Object.hasOwn(record, key))) {
+      return "请填写至少一项健康记录。";
+    }
+    return "";
+  }
+  function syncFields(form) {
+    if (form.dataset.kind === "exercise") {
+      const sport = form.querySelector(".sport").value;
+      for (const key of Object.keys(distances)) {
+        const field = form.elements.namedItem(key);
+        field.closest("label").hidden = key !== sport && !(Number(field.value) > 0);
+      }
+    } else if (form.dataset.kind === "food") {
+      const reason = form.elements.namedItem("exemption_reason");
+      reason.closest("label").hidden = !form.elements.namedItem("points_exempt").checked;
+    }
   }
   const pendingPreviews = new WeakMap();
   function clearPreview(form) {
@@ -292,57 +416,97 @@ _HTML = r'''<!doctype html>
   function preview(form) {
     clearPreview(form);
     const output = form.querySelector(".preview");
+    if (!output) return;
     if (!token || !form.checkValidity()) {
-      output.textContent = "请检查输入后再预览。";
+      output.textContent = "";
       return;
     }
+    const record = formRecord(form);
+    if (draftError(record)) { output.textContent = ""; return; }
     output.textContent = "正在计算预览…";
     const abort = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const {result} = await post("/api/preview", formRecord(form), abort.signal);
-        if (!abort.signal.aborted) output.textContent = `${result.date} 预计 P ${result.P} / H ${result.H} · 饮食 ${money(result.food_spend_cents)} · 运动 ${exerciseText(result)} · 体重 ${unit(result.weight_kg, "kg")}`;
+        const {result} = await post("/api/preview", record, abort.signal);
+        const overview = record.kind === "food" ? `饮食支出 ${money(result.food_spend_cents)}` : exerciseText(result);
+        if (!abort.signal.aborted) output.textContent = `当日预览 · ${overview} · ${result.P} P / ${result.H} H`;
       } catch (error) { if (!abort.signal.aborted) output.textContent = error.message; }
     }, 300);
     pendingPreviews.set(form, {timer, abort});
   }
-  function resetForm(form) {
+  const originals = new WeakMap();
+  function resetForm(form, date = today) {
     clearPreview(form);
     form.reset();
+    originals.delete(form);
     delete form.dataset.changed;
-    form.elements.namedItem("date").value = today || "";
-    form.querySelector("button[type=submit]").textContent = `保存${labels[form.dataset.kind]}记录`;
-    form.querySelector(".preview").textContent = "修改表单后预览当日结果。";
+    form.elements.namedItem("date").value = date || "";
+    form.querySelector("details").open = false;
+    const clear = form.querySelector(".clear-entry");
+    clear.hidden = true;
+    clear.textContent = "清空";
+    form.querySelector("button[type=submit]").textContent = `保存${labels[form.dataset.kind]}`;
+    const output = form.querySelector(".preview");
+    if (output) output.textContent = "";
+    syncFields(form);
   }
-  function editEntry(entry) {
-    const form = forms.find(item => item.dataset.kind === entry.kind);
-    if (!form) return;
-    resetForm(form);
+  function fillEntry(form, entry) {
+    resetForm(form, entry.date);
     for (const [key, value] of Object.entries({...entry, ...entry.distances})) {
-      const field = form.elements.namedItem(key);
+      const field = form.elements.namedItem(key === "amount_cents" ? "amount_yuan" : key);
       if (!field || value == null || typeof value === "object") continue;
       if (field.type === "checkbox") field.checked = value === true;
       else {
         if (field.type === "select-one" && ![...field.options].some(option => option.value === String(value))) field.add(new Option(value, value));
-        field.value = value;
+        field.value = key === "amount_cents" ? (Number(value) / 100).toFixed(2) : value;
       }
     }
+    if (entry.kind === "exercise") {
+      const sport = Object.keys(distances).find(key => Number(entry.distances?.[key]) > 0);
+      if (sport) form.querySelector(".sport").value = sport;
+    }
+    originals.set(form, entry);
+    syncFields(form);
+    const clear = form.querySelector(".clear-entry");
+    clear.hidden = false;
+    clear.textContent = entry.kind === "health" ? "还原" : "新建";
     form.querySelector("button[type=submit]").textContent = "更新记录";
+  }
+  function editEntry(entry) {
+    const form = forms.find(item => item.dataset.kind === entry.kind);
+    if (!form) return;
+    fillEntry(form, entry);
     selectTab(entry.kind);
     preview(form);
   }
   for (const form of forms) {
-    form.querySelector(".clear-entry").onclick = () => resetForm(form);
-    form.oninput = () => { form.dataset.changed = "true"; preview(form); };
+    form.querySelector(".clear-entry").onclick = () => {
+      const original = originals.get(form);
+      if (form.dataset.kind === "health" && original) fillEntry(form, original);
+      else resetForm(form, form.elements.namedItem("date").value);
+    };
+    form.addEventListener("invalid", event => {
+      const details = event.target.closest("details");
+      if (details) details.open = true;
+    }, true);
+    form.oninput = () => {
+      form.dataset.changed = "true";
+      form.querySelector(".clear-entry").hidden = false;
+      syncFields(form);
+      preview(form);
+    };
     form.onsubmit = async event => {
       event.preventDefault();
       clearPreview(form);
+      const record = formRecord(form);
+      const invalid = draftError(record);
+      if (invalid) { notice(invalid, true); return; }
       const submit = form.querySelector("button[type=submit]");
       submit.disabled = true;
       try {
-        await post("/api/entries", formRecord(form));
-        resetForm(form);
-        selectTab("overview");
+        const {result: id} = await post("/api/entries", record);
+        if (record.kind === "health") fillEntry(form, {...record, id});
+        else resetForm(form, record.date);
         notice("已保存");
         await refresh();
       } catch (error) { notice(error.message, true); }
@@ -455,7 +619,7 @@ _HTML = r'''<!doctype html>
   $("#tabs").onclick = event => { if (event.target.dataset.tab) selectTab(event.target.dataset.tab); };
   $("#filter").onclick = () => { notice(""); refresh(); };
   if (!token) notice("缺少本次会话访问令牌。请从工作站重新打开浏览器账本。", true);
-  else refresh().then(() => { if (today && tab !== "overview") selectTab(tab); });
+  else refresh().then(() => { if (today && ["stats", "settings"].includes(tab)) selectTab(tab); });
 })();
 </script></body></html>'''
 

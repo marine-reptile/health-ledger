@@ -9,7 +9,7 @@ from PySide6.QtCore import QDate, QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDateEdit, QDoubleSpinBox, QFormLayout, QGroupBox,
     QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton,
-    QSpinBox, QVBoxLayout, QWidget,
+    QSpinBox, QToolButton, QVBoxLayout, QWidget,
 )
 
 from .ledger_widgets import label
@@ -25,10 +25,6 @@ FOOD_CATEGORIES = {
 EVENT_TYPES = {
     '': '普通', 'social_meal': '社交聚餐', 'celebration': '庆祝聚餐', 'necessary_meal': '必要用餐',
     'reimbursed_meal': '报销用餐', 'other': '其他',
-}
-QUICK_ACTIONS = {
-    '早餐': ('breakfast', 'main_food'), '午餐': ('lunch', 'main_food'), '晚餐': ('dinner', 'main_food'),
-    '饮料': ('extra', 'sweet_drink'), '零食': ('extra', 'snack'), '其他': ('extra', 'other_extra'),
 }
 SPORTS = {
     'freestyle_swimming': ('自由泳', '米', 1), 'breaststroke_swimming': ('蛙泳', '米', 1),
@@ -75,28 +71,40 @@ class EntryPanel(QWidget):
         root.addWidget(self.day_edit)
         self.day_edit.setVisible(not shared_date)
         self.preview_label = label('')
-        root.addWidget(self.preview_label)
+        self.preview_label.setHidden(self.kind == 'health')
 
-        self.form_box = QGroupBox('新建记录')
-        self.form = QFormLayout(self.form_box)
+        self.form_box = QGroupBox('快速记录')
+        form_layout = QVBoxLayout(self.form_box)
+        self.form = QFormLayout()
         self.form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
+        form_layout.addLayout(self.form)
+        self.details_button = QToolButton(text='更多选项', checkable=True)
+        self.details_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.details_button.setArrowType(Qt.ArrowType.RightArrow)
+        form_layout.addWidget(self.details_button, 0, Qt.AlignmentFlag.AlignLeft)
+        self.details_box = QWidget()
+        self.details_form = QFormLayout(self.details_box)
+        self.details_form.setContentsMargins(0, 0, 0, 0)
+        self.details_form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
+        self.details_box.hide()
+        self.details_button.toggled.connect(self._toggle_details)
+        form_layout.addWidget(self.details_box)
         self.fields = {}
         self._build_fields()
         root.addWidget(self.form_box)
+        root.addWidget(self.preview_label)
         self.warning_label = label('')
         root.addWidget(self.warning_label)
         self.health_note = label('')
         root.addWidget(self.health_note)
-        if self.kind != 'food':
-            self.health_note.setText(HEALTH_GUIDANCE)
+        self.health_note.hide()
 
         actions = QHBoxLayout()
         self.save_button = QPushButton('保存', clicked=self.save_record)
+        self.save_button.setProperty('primary', True)
         self.delete_button = QPushButton('删除当前', clicked=self.delete_record)
-        if self.kind == 'health':
-            self.clear_button = QPushButton('重置', clicked=lambda: self.set_day(self.day_value))
-        else:
-            self.clear_button = QPushButton('新建', clicked=self.clear_form)
+        clear = (lambda: self.set_day(self.day_value)) if self.kind == 'health' else self.clear_form
+        self.clear_button = QPushButton('清空', clicked=clear)
         for widget in (self.save_button, self.delete_button, self.clear_button):
             actions.addWidget(widget)
         actions.addStretch(1)
@@ -104,9 +112,15 @@ class EntryPanel(QWidget):
 
         self.history = QListWidget(alternatingRowColors=True)
         self.history.currentItemChanged.connect(self._select_item)
-        self.history.setMinimumHeight(125)
-        root.addWidget(QLabel('当天记录（选择后可修改或删除）'))
+        self.history.setMinimumHeight(90)
+        self.history_label = QLabel('当天记录')
+        root.addWidget(self.history_label)
         root.addWidget(self.history, 1)
+        root.addStretch()
+
+    def _toggle_details(self, expanded):
+        self.details_box.setVisible(expanded)
+        self.details_button.setArrowType(Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow)
 
     def _track(self, key, widget):
         self.fields[key] = widget
@@ -121,8 +135,9 @@ class EntryPanel(QWidget):
         signal.connect(self._form_changed)
         return widget
 
-    def _add(self, key, name, widget):
-        self.form.addRow(name, self._track(key, widget))
+    def _add(self, key, name, widget, *, detail=False):
+        layout = self.details_form if detail else self.form
+        layout.addRow(name, self._track(key, widget))
 
     @staticmethod
     def _combo(values):
@@ -140,10 +155,12 @@ class EntryPanel(QWidget):
 
     def _build_fields(self):
         if self.kind == 'food':
-            quick = self._combo({'': '选择…', **{name: name for name in QUICK_ACTIONS}})
-            self._add('quick_action', '快捷项', quick)
-            quick.currentIndexChanged.connect(self._apply_food_quick_action)
-            self._add('meal_type', '餐次', self._combo(MEALS))
+            self._add('meal_type', '餐次', self._combo({'extra': MEALS['extra'], **MEALS}))
+            amount = self._number(2, minimum=-0.01, optional=True)
+            amount.setSingleStep(0.01)
+            self._add('amount_yuan', '金额（元）', amount)
+            self._add('food_name', '食物名称', QLineEdit(placeholderText='留空时使用餐次名称'), detail=True)
+            self._add('category', '类别', self._combo({'': '按餐次归类', **FOOD_CATEGORIES}), detail=True)
             event_row = QHBoxLayout()
             event = QComboBox(editable=True, insertPolicy=QComboBox.InsertPolicy.NoInsert)
             event.lineEdit().setPlaceholderText('留空创建独立餐次，或选择当天已有餐次')
@@ -152,35 +169,34 @@ class EntryPanel(QWidget):
             event_row.addWidget(event, 1)
             self.new_event_button = QPushButton('新餐次', clicked=event.clearEditText)
             event_row.addWidget(self.new_event_button)
-            self.form.addRow('餐次事件', event_row)
-            self._add('food_name', '食物', QLineEdit())
-            self._add('category', '类别', self._combo(FOOD_CATEGORIES))
-            # The model stores integer cents. The widget edits exactly two decimal digits in yuan.
-            self._add('amount_yuan', '金额（元）', self._number(2))
-            self._add('quantity', '数量', self._number(6, minimum=0.000001))
-            self._add('estimated_sugar_g', '估算糖（g）', self._number(1, minimum=-0.1, optional=True))
-            self._add('estimated_calories', '估算热量（kcal）', self._number(1, minimum=-0.1, optional=True))
-            self._add('points_exempt', '免积分', QCheckBox())
-            self._add('exemption_reason', '豁免原因', QLineEdit())
-            self._add('event_type', '事件类型', self._combo(EVENT_TYPES))
-            self._add('time', '时间（HH:mm）', QLineEdit())
+            self.details_form.addRow('合并到同一餐', event_row)
+            self._add('quantity', '数量', self._number(6, minimum=0.000001), detail=True)
+            self._add('estimated_sugar_g', '估算糖（g）', self._number(1, minimum=-0.1, optional=True), detail=True)
+            self._add('estimated_calories', '估算热量（kcal）', self._number(1, minimum=-0.1, optional=True), detail=True)
+            self._add('points_exempt', '免积分', QCheckBox(), detail=True)
+            self._add('exemption_reason', '豁免原因', QLineEdit(), detail=True)
+            self._add('event_type', '事件类型', self._combo(EVENT_TYPES), detail=True)
+            self._add('time', '时间（HH:mm）', QLineEdit(), detail=True)
         elif self.kind == 'exercise':
+            self._add('sport', '运动项目', self._combo({
+                key: SPORTS[key][0] for key in ('running', 'cycling', 'freestyle_swimming', 'breaststroke_swimming')
+            }))
             for key, (name, unit, places) in SPORTS.items():
                 self._add(f'distance_{key}', f'{name}（{unit}）', self._number(places))
-            self._add('running_laps', '另计跑道圈数（每圈 400 米）', self._number(1))
-            self._add('start_time', '开始（HH:mm）', QLineEdit())
-            self._add('end_time', '结束（HH:mm）', QLineEdit())
-            self._add('intensity', '强度', self._combo({'': '未填写', '低': '低', '中': '中', '高': '高'}))
-            self._add('duration_minutes', '时长（分钟）', QSpinBox(maximum=1440))
+            self._add('running_laps', '另计跑道圈数（每圈 400 米）', self._number(1), detail=True)
+            self._add('start_time', '开始（HH:mm）', QLineEdit(), detail=True)
+            self._add('end_time', '结束（HH:mm）', QLineEdit(), detail=True)
+            self._add('intensity', '强度', self._combo({'': '未填写', '低': '低', '中': '中', '高': '高'}), detail=True)
+            self._add('duration_minutes', '时长（分钟）', QSpinBox(maximum=1440), detail=True)
         else:
             self._add('weight_kg', '体重（kg）', self._number(1, maximum=500, optional=True))
             self._add('sleep_hours', '睡眠（小时）', self._number(1, minimum=-0.1, maximum=24, optional=True))
             for key, name in SYMPTOMS.items():
-                self._add(key, name, QCheckBox())
+                self._add(key, name, QCheckBox(), detail=True)
             fatigue = QSpinBox(minimum=-1, maximum=10, specialValueText='未填写')
-            self._add('fatigue_level', '疲劳等级（0–10）', fatigue)
-            self._add('other_symptom', '其他症状', QLineEdit())
-        self._add('notes', '备注', QLineEdit())
+            self._add('fatigue_level', '疲劳等级（0–10）', fatigue, detail=True)
+            self._add('other_symptom', '其他症状', QLineEdit(), detail=True)
+        self._add('notes', '备注', QLineEdit(), detail=True)
 
     def set_day(self, day: date):
         self.day_value = day
@@ -196,9 +212,14 @@ class EntryPanel(QWidget):
         self.current_records = [record for record in self.store.records(self.day_value, self.day_value)
                                 if record['kind'] == self.kind]
         self._refresh_list()
+        if self.kind == 'exercise':
+            self._update_health_note()
         self._update_preview()
 
     def _refresh_list(self):
+        show_history = self.kind != 'health' and bool(self.current_records)
+        self.history_label.setVisible(show_history)
+        self.history.setVisible(show_history)
         with QSignalBlocker(self.history):
             self.history.clear()
             for record in self.current_records:
@@ -218,10 +239,10 @@ class EntryPanel(QWidget):
 
     def _summary(self, record):
         if self.kind == 'food':
-            title = record.get('food_name') or '饮食'
-            event = str(record.get('meal_event_id') or '')
             meal = MEALS.get(record.get('meal_type'), '餐次')
-            return f"{record.get('time') or ''}  {meal} · {title} · {yuan(record.get('amount_cents'))} 元 · 餐次 {event[:8] or '—'}"
+            title = record.get('food_name')
+            name = f'{meal} · {title}' if title and title != meal else meal
+            return f"{name} · {yuan(record.get('amount_cents'))} 元"
         if self.kind == 'exercise':
             distances = record.get('distances') or {}
             parts = [f'{name} {distance_text(distances[key])} {unit}' for key, (name, unit, _) in SPORTS.items()
@@ -237,7 +258,7 @@ class EntryPanel(QWidget):
         record = item.data(Qt.ItemDataRole.UserRole)
         self._selected_record = record
         self.current_id = record['id']
-        self.form_box.setTitle(f'编辑记录 #{self.current_id[:8]}')
+        self.form_box.setTitle('编辑记录')
         distances = record.get('distances') or {}
         for key, widget in self.fields.items():
             if key.startswith('distance_'):
@@ -249,8 +270,16 @@ class EntryPanel(QWidget):
             with QSignalBlocker(widget):
                 self._set_value(key, widget, value)
         if self.kind == 'exercise':
-            self._loaded_distances = {key: self.fields[f'distance_{key}'].value() for key in SPORTS}
-        self.delete_button.setEnabled(True)
+            sport = self.fields['sport']
+            with QSignalBlocker(sport):
+                for key in SPORTS:
+                    if Decimal(str(distances.get(key, 0))) > 0:
+                        sport.setCurrentIndex(sport.findData(key))
+                        break
+        self._loaded_values = {key: self._value(widget) for key, widget in self.fields.items()}
+        self.delete_button.show()
+        self.clear_button.setText('还原' if self.kind == 'health' else '新建')
+        self.clear_button.show()
         self._form_changed()
 
     @staticmethod
@@ -275,29 +304,38 @@ class EntryPanel(QWidget):
         elif isinstance(widget, QLineEdit):
             widget.setText(str(value or ''))
 
-    def _apply_food_quick_action(self, index):
-        action = self.fields['quick_action'].itemData(index)
-        if action in QUICK_ACTIONS:
-            for key, value in zip(('meal_type', 'category'), QUICK_ACTIONS[action]):
-                self.fields[key].setCurrentIndex(self.fields[key].findData(value))
-
-    def _form_changed(self, *_):
-        self.warning_label.clear()
+    def _form_changed(self, *changes):
+        self._show_message('')
+        if changes:
+            self.clear_button.show()
         if self.kind == 'health':
             self._update_health_note()
-        self.preview_timer.start()
+        else:
+            if self.kind == 'food':
+                self.details_form.setRowVisible(self.fields['exemption_reason'], self.fields['points_exempt'].isChecked())
+            else:
+                sport = self.fields['sport'].currentData()
+                for key in SPORTS:
+                    field = self.fields[f'distance_{key}']
+                    self.form.setRowVisible(field, key == sport or field.value() > 0)
+            self.preview_timer.start()
+
+    def _show_message(self, message):
+        self.warning_label.setText(message)
+        self.warning_label.setVisible(bool(message))
 
     def _update_health_note(self):
         if self.kind == 'food':
             return
-        guidance = HEALTH_GUIDANCE
+        guidance = ''
         if self.kind == 'exercise':
             records = self.store.records(self.day_value, self.day_value)
             if any(record['kind'] == 'health' and any(record.get(key) for key in SYMPTOMS) for record in records):
-                guidance = '当天记录了身体不适。' + guidance
+                guidance = '当天记录了身体不适。' + HEALTH_GUIDANCE
         elif any(self.fields[key].isChecked() for key in SYMPTOMS):
-            guidance = '已勾选身体不适。' + guidance
+            guidance = '已勾选身体不适。' + HEALTH_GUIDANCE
         self.health_note.setText(guidance)
+        self.health_note.setVisible(bool(guidance))
 
     @staticmethod
     def _value(widget):
@@ -313,41 +351,53 @@ class EntryPanel(QWidget):
         record = dict(self._selected_record, id=self.current_id or self._draft_id,
                       date=self.day_value.isoformat(), kind=self.kind)
         values = {key: self._value(widget) for key, widget in self.fields.items()}
+        for key in values.keys() & self._selected_record.keys():
+            if values[key] == self._loaded_values.get(key):
+                values[key] = self._selected_record[key]
         if self.kind == 'exercise':
+            del values['sport']
             old_distances = self._selected_record.get('distances') or {}
             distances = {}
             for key in SPORTS:
                 field = f'distance_{key}'
                 value = values.pop(field)
                 old = old_distances.get(key)
-                distances[key] = str(old if old is not None and value == self._loaded_distances.get(key) else value)
+                distances[key] = str(old if old is not None and value == self._loaded_values.get(field) else value)
             laps = Decimal(str(values.pop('running_laps')))
             if laps:
                 distances['running'] = str(Decimal(distances['running']) + laps * 400)
             record['distances'] = distances
         elif self.kind == 'food':
-            values.pop('quick_action')
-            values['amount_cents'] = int(Decimal(str(values.pop('amount_yuan'))) * 100)
+            amount = values.pop('amount_yuan')
+            cents = int(Decimal(str(amount or 0)) * 100)
+            values['amount_cents'] = record.get('amount_cents', cents) if amount == self._loaded_values.get('amount_yuan') else cents
             values['meal_event_id'] = values['meal_event_id'] or record['id']
+            values['category'] = values['category'] or ('other_extra' if values['meal_type'] == 'extra' else 'main_food')
         return dict(record, **values)
 
     def save_record(self):
         record = self._record()
+        if not self._has_draft(record):
+            self._show_message({'food': '请先填写金额或食物名称。', 'exercise': '请填写运动距离。',
+                                'health': '请填写至少一项健康记录。'}[self.kind])
+            return
         if self.kind == 'food' and record['points_exempt'] and not record['exemption_reason']:
-            self.warning_label.setText('免积分记录请填写豁免原因。')
+            self.details_button.setChecked(True)
+            self._show_message('免积分记录请填写豁免原因。')
             return
         try:
+            if self.kind == 'food' and not record['food_name']:
+                record['food_name'] = MEALS[record['meal_type']]
             self.current_id = self.store.save_record(record)
         except Exception as exc:
-            self.warning_label.setText(f'保存失败：{exc}')
+            self._show_message(f'保存失败：{exc}')
             return
-        if self.kind == 'health':
-            self._selected_record = record
-            self.form_box.setTitle(f'编辑记录 #{self.current_id[:8]}')
-            self.delete_button.setEnabled(True)
-        else:
+        if self.kind != 'health':
             self.clear_form()
         self.refresh()
+        if self.kind == 'health':
+            self._select_item(self.history.currentItem())
+        self._show_message('已保存')
         self.on_change()
 
     def delete_record(self):
@@ -356,7 +406,7 @@ class EntryPanel(QWidget):
         try:
             self.store.delete_record(self.current_id)
         except Exception as exc:
-            self.warning_label.setText(f'删除失败：{exc}')
+            self._show_message(f'删除失败：{exc}')
             return
         self.clear_form()
         self.refresh()
@@ -365,21 +415,25 @@ class EntryPanel(QWidget):
     def clear_form(self):
         self.current_id = None
         self._selected_record = {}
-        self._loaded_distances = {}
+        self._loaded_values = {}
         self._draft_id = str(uuid4())
-        self.form_box.setTitle('新建记录')
+        self.form_box.setTitle('快速记录')
+        self.details_button.setChecked(False)
         with QSignalBlocker(self.history):
             self.history.setCurrentRow(-1)
         for key, widget in self.fields.items():
             with QSignalBlocker(widget):
                 self._set_value(key, widget, None)
-        self.delete_button.setEnabled(False)
+        self.delete_button.hide()
+        self.clear_button.setText('清空')
+        self.clear_button.hide()
         self._form_changed()
 
     def _update_preview(self):
+        if self.kind == 'health':
+            return
         self.preview_timer.stop()
         try:
-            self._update_health_note()
             record = self._record()
             values = self.preview() if self._has_draft(record) else None
             state = '编辑预览' if values is not None else '当天合计'
@@ -396,15 +450,6 @@ class EntryPanel(QWidget):
             parts.append(f'饮食支出 {yuan(amount)} 元')
             if values.get('premium_shortfall'):
                 parts.append(f'高级积分缺口 {values["premium_shortfall"]} H')
-            if self.kind == 'food' and state == '编辑预览':
-                for key, name, unit in (('estimated_sugar_g', '估算糖', ' g'), ('estimated_calories', '估算热量', ' kcal')):
-                    if record.get(key) is not None:
-                        parts.append(f'{name} {record[key]:g}{unit}')
-            if self.kind == 'health' and state == '编辑预览':
-                for key, name, unit in (('weight_kg', '体重', ' kg'), ('sleep_hours', '睡眠', ' h'),
-                                        ('fatigue_level', '疲劳', '/10')):
-                    if record.get(key) is not None:
-                        parts.append(f'{name} {record[key]}{unit}')
             self.preview_label.setText(' · '.join(parts))
         except Exception as exc:
             self.preview_label.setText(f'暂无法预览：{exc}')
@@ -413,7 +458,7 @@ class EntryPanel(QWidget):
         if self.current_id:
             return True
         if self.kind == 'food':
-            return bool(record['food_name'] or record['amount_cents'] or record['estimated_sugar_g'] is not None
+            return bool(record['food_name'] or self._value(self.fields['amount_yuan']) is not None or record['estimated_sugar_g'] is not None
                         or record['estimated_calories'] is not None)
         if self.kind == 'exercise':
             return any(Decimal(str(distance)) > 0 for distance in record['distances'].values())
@@ -423,5 +468,5 @@ class EntryPanel(QWidget):
     def preview(self):
         record = self._record()
         if self.kind == 'food' and not record['food_name']:
-            record['food_name'] = '未命名草稿'
+            record['food_name'] = MEALS[record['meal_type']]
         return self.store.preview(record)

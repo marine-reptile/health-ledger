@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
 )
 
 from .ledger_widgets import MetricCard, button, card_layout, label
-from .ledger_entries import EntryPanel, HEALTH_GUIDANCE, KINDS, KIND_LABELS, SPORTS, distance_text, yuan
+from .ledger_entries import EntryPanel, KINDS, KIND_LABELS, SPORTS, distance_text, yuan
 from .ledger_history import HistoryPanel
 from .ledger_settings import LedgerSettingsPanel
 
@@ -36,9 +36,8 @@ class HealthPanel(QWidget):
         layout.setContentsMargins(24, 20, 24, 20)
         header = QHBoxLayout()
         header.addWidget(label('健康与消费账本', 'pageTitle'), 1)
-        self.web_button = button('在浏览器中打开', open_web)
+        self.web_button = button('网页版', open_web)
         header.addWidget(self.web_button)
-        header.addWidget(button('刷新', self.refresh))
         layout.addLayout(header)
 
         self.date_toolbar = QWidget()
@@ -56,7 +55,7 @@ class HealthPanel(QWidget):
         layout.addWidget(self.tabs, 1)
         self.panels = {}
         self.entries = {}
-        for title in ('每日上报', '积分账本', '历史统计', '设置'):
+        for title in ('记录', '积分', '历史', '设置'):
             host = QWidget()
             QVBoxLayout(host)
             self.tabs.addTab(host, title)
@@ -93,7 +92,7 @@ class HealthPanel(QWidget):
         self.premium = label('')
         self.week = label('')
         self.weight = label('')
-        for field in (self.status, self.settlement, self.premium, self.week, self.weight, label(HEALTH_GUIDANCE)):
+        for field in (self.status, self.settlement, self.premium, self.week, self.weight):
             details.addWidget(field)
         layout.addWidget(card)
 
@@ -115,9 +114,10 @@ class HealthPanel(QWidget):
             index = self.tabs.currentIndex()
             self.date_toolbar.setVisible(index in (self.DAILY, self.LEDGER))
             day = self.date_edit.date().toPython()
-            self._dashboard(day, load_transactions=index == self.LEDGER)
             if index == self.DAILY:
                 self._entry(day)
+            elif index == self.LEDGER:
+                self._dashboard(day)
             elif index in (self.HISTORY, self.SETTINGS):
                 if index not in self.panels:
                     self._load_tab(index, day)
@@ -136,20 +136,13 @@ class HealthPanel(QWidget):
         kind = KINDS[index]
         panel = self.entries.get(kind)
         if panel is None:
-            panel = EntryPanel(self.store, kind, self._records_changed, shared_date=True)
+            panel = EntryPanel(self.store, kind, shared_date=True)
             self.entries[kind] = panel
             self.entry_tabs.widget(index).setWidget(panel)
         if panel.day_value != day:
             panel.set_day(day)
         else:
             panel.refresh()
-
-    def _records_changed(self):
-        try:
-            self._dashboard(self.date_edit.date().toPython(), load_transactions=False)
-            self.feedback.clear()
-        except Exception as exc:
-            self.feedback.setText(f'无法刷新积分：{exc}')
 
     def _load_tab(self, index, day):
         if index == self.HISTORY:
@@ -167,7 +160,7 @@ class HealthPanel(QWidget):
         self.date_edit.setDate(QDate(day))
         self.tabs.setCurrentIndex(self.DAILY)
 
-    def _dashboard(self, day, *, load_transactions):
+    def _dashboard(self, day):
         summary = self.store.day(day)
         self.metrics['p'].setText(str(summary.get('points_p', summary.get('closing_normal_balance', '—'))))
         self.metrics['h'].setText(str(summary.get('points_h', summary.get('closing_premium_balance', '—'))))
@@ -198,8 +191,7 @@ class HealthPanel(QWidget):
             f'{name} {distance_text(distances[key])} {unit}' for key, (name, unit, _) in SPORTS.items()
         ))
         self.weight.setText(f"最近体重 · {weight['weight_kg']:g} kg（{weight['date']}）" if weight else '最近体重 · 尚无记录')
-        if load_transactions:
-            self._transactions(day, settled)
+        self._transactions(day, settled)
 
     def _transactions(self, day, settled):
         pending = not settled and day == self.store.today()
